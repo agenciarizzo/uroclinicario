@@ -92,9 +92,7 @@
   /* Anti-loop: recarregar, voltar ou abrir /whatsapp sem mensagem (link colado, robô) não manda ninguém ao WhatsApp
      sozinho: mostra o botão. Só o clique num botão do site traz `m` na URL e segue direto. */
   window.addEventListener('pageshow', function (ev) { if (ev.persisted) parar(); });
-  var ABERTO = 'ur_wa_aberto';
   if (!d.pedido) { parar(); return; }
-  try { sessionStorage.setItem(ABERTO, '1'); } catch (e) {}
 
   /* Sai depois de no mínimo 600 ms (o degrau é o filtro), quando a mensagem com a origem está pronta. */
   var inicio = Date.now();

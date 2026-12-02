@@ -1,7 +1,7 @@
 /* UroClínica Rio — shared chrome (header + footer) injected per page */
 (function(){
   var page = document.body.getAttribute('data-page') || '';
-  var WA = 'https://wa.me/5521976219403?text=Ol%C3%A1%2C%20gostaria%20de%20agendar%20uma%20consulta%20na%20Uro%20Cl%C3%ADnica%20Rio.';
+  var WA = '/whatsapp?m=Ol%C3%A1%2C%20gostaria%20de%20agendar%20uma%20consulta%20na%20Uro%20Cl%C3%ADnica%20Rio.';
   /* linha 2026 — logos reais extraídos das artes (public/ur_*.png) */
 
   var ico = {
