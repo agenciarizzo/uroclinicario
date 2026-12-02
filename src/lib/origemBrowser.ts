@@ -12,6 +12,7 @@ import {
   type Atribuicao,
   CODIGO_RE,
   cliqueDoGoogle,
+  comMarca,
   estaFresca,
   guardarAtribuicao,
   marcaDeOrigem,
@@ -180,4 +181,29 @@ export async function marca(ctx: Contexto): Promise<string> {
     gravar(ctx.armazem, CHAVE_ATRIBUICAO, JSON.stringify({...agora, codigo}));
   }
   return marcaDeOrigem(guardada, codigo);
+}
+
+/** A mensagem padrão do site (a do `assets/chrome.js`): é o texto dos links de WhatsApp que não trazem `?text=`. */
+export const MENSAGEM_PADRAO = 'Olá, gostaria de agendar uma consulta na Uro Clínica Rio.';
+
+/**
+ * O href de um link `wa.me` com a marca na última linha do `text` (depois de uma linha em branco). `href` é o ORIGINAL do
+ * HTML (quem chama guarda e passa sempre ele, então reaplicar com outra marca nunca empilha marcas). Sem `?text=`, entra a
+ * mensagem padrão do site. Marca vazia (clique do Google sem código) → o href como está. Os outros parâmetros ficam.
+ */
+export function reescreverLink(href: string, marca: string): string {
+  if (!marca) return href;
+  const corte = href.indexOf('#');
+  const resto = corte < 0 ? href : href.slice(0, corte);
+  const ancora = corte < 0 ? '' : href.slice(corte);
+  const i = resto.indexOf('?');
+  const base = i < 0 ? resto : resto.slice(0, i);
+  const params = new URLSearchParams(i < 0 ? '' : resto.slice(i + 1));
+  const original = params.get('text') || MENSAGEM_PADRAO;
+  const outros: string[] = [];
+  params.forEach((valor, chave) => {
+    if (chave !== 'text') outros.push(`${encodeURIComponent(chave)}=${encodeURIComponent(valor)}`);
+  });
+  outros.push(`text=${encodeURIComponent(comMarca(original, marca))}`);
+  return `${base}?${outros.join('&')}${ancora}`;
 }

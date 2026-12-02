@@ -157,3 +157,16 @@ test('pedirCodigo: clique fora do formato nem é pedido', async () => {
   assert.equal(await pedirCodigo('curto', T0, {fetch: f}), null);
   assert.equal(f.chamadas.length, 0);
 });
+
+test('reescreverLink: sem ?text= entra a mensagem padrão + marca; com texto, o texto fica e a marca fecha; marca vazia não mexe', async () => {
+  const {reescreverLink, MENSAGEM_PADRAO} = await import('./origemBrowser.ts');
+  const wa = 'https://wa.me/5521976219403';
+  const dec = (h) => new URL(h).searchParams.get('text');
+  assert.equal(dec(reescreverLink(wa, '(ref: K7M4)')), `${MENSAGEM_PADRAO}\n\n(ref: K7M4)`);
+  assert.equal(dec(reescreverLink(`${wa}?text=Ol%C3%A1%20andrologia.`, '(via site)')), 'Olá andrologia.\n\n(via site)');
+  assert.equal(reescreverLink(wa, ''), wa);
+  assert.equal(reescreverLink(`${wa}?text=x`, ''), `${wa}?text=x`);
+  // reaplicar parte sempre do original: nunca empilha marcas
+  assert.equal(dec(reescreverLink(wa, '(via site)')), `${MENSAGEM_PADRAO}\n\n(via site)`);
+  assert.ok(reescreverLink(wa, '(via Instagram/Facebook – anúncio)').startsWith(`${wa}?text=`));
+});

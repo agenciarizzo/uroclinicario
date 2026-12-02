@@ -3,7 +3,9 @@
  * Prova A4 do código curto + marca de origem (rizzo-os `docs/CRM_CODIGO_CURTO_MAPA.md` §5.8.5): Chromium de verdade, contexto
  * limpo por caso, a saída pro WhatsApp INTERCEPTADA (o WhatsApp nunca abre) e a edge `crm-click-ref` SIMULADA (a real só
  * aceita cliente com `short_ref`). Serve a pasta com `npx serve` usando as MESMAS regras do vercel.json (rewrites,
- * redirects, trailingSlash). Confere a mensagem que chega ao `wa.me`: o texto que o site já escrevia + a marca.
+ * redirects, trailingSlash). Confere o href FINAL de todo link `wa.me` da página (o `assets/origem.js` reescreve o `text`) e a
+ * mensagem que chega ao `wa.me` no clique: o texto que o site já escrevia + a marca. E que o ouvinte do `assets/gtag.js`
+ * (conversão do Ads/GA4, que reconhece o botão por `wa.me`) continua disparando no clique.
  *
  *   NODE_PATH=<pasta com playwright>/node_modules node scripts/prova-origem.cjs [URL-base]
  *
@@ -21,6 +23,8 @@ const PORTA = 4173;
 const CLIQUE = 'TESTEURprod0000000000001';
 const CLIQUE2 = 'TESTEURprod0000000000002';
 const PADRAO = 'Olá, gostaria de agendar uma consulta na Uro Clínica Rio.';
+let ultimosLinks = [];
+let pedidosDoSite = [];
 const ANUNCIO = '(via Instagram/Facebook – anúncio)';
 
 function configServe() {
@@ -73,6 +77,9 @@ async function caso(browser, base, {edge = EDGE.ok, preConsentimento, passos}) {
     saidas.push(r.request().url());
     await r.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><title>wa</title>'});
   });
+  ultimosLinks = [];
+  pedidosDoSite = [];
+  ctx.on('request', (rq) => { if (rq.url().startsWith(base)) pedidosDoSite.push(rq.url()); });
   const page = await ctx.newPage();
   const t0 = Date.now();
   try {
@@ -85,11 +92,16 @@ async function caso(browser, base, {edge = EDGE.ok, preConsentimento, passos}) {
     await ctx.close();
   }
   const url = saidas[0] ? new URL(saidas[0]) : null;
-  return {texto: url ? url.searchParams.get('text') : null, chamadas, saidas, ms: Date.now() - t0, url: saidas[0] || ''};
+  return {texto: url ? url.searchParams.get('text') : null, chamadas, saidas, ms: Date.now() - t0, url: saidas[0] || '', links: ultimosLinks, pedidosDoSite};
 }
 
 /** Clica no 1º botão de WhatsApp visível da página; devolve quando o popup abriu. */
-async function clicarWhats(page, ctx, seletor = 'a[href^="/whatsapp"]:visible') {
+async function aguardarMarca(page) {
+  await page.waitForSelector('html[data-uro-origem="pronto"]', {state: 'attached', timeout: 8000});
+  ultimosLinks = await page.$$eval('a[href*="wa.me"]', (as) => as.map((a) => a.getAttribute('href')));
+}
+async function clicarWhats(page, ctx, seletor = 'a[href*="wa.me"]:visible') {
+  await aguardarMarca(page);
   const alvo = page.locator(seletor).first();
   await alvo.waitFor({state: 'visible', timeout: 8000});
   const aberta = ctx.waitForEvent('page', {timeout: 8000});
@@ -103,11 +115,24 @@ const chegar = (caminho, seletor) => async ({ctx, page, base}) => {
 
 function conferir(r, {marca, ref, chamadasEsperadas, antes = PADRAO}) {
   const falhas = [];
-  const esperado = marca ? `${antes}\n\n${marca}` : antes;
-  if (r.texto !== esperado) falhas.push(`mensagem ${JSON.stringify(r.texto)} != ${JSON.stringify(esperado)}`);
+  if (marca) {
+    const esperado = `${antes}\n\n${marca}`;
+    if (r.texto !== esperado) falhas.push(`mensagem ${JSON.stringify(r.texto)} != ${JSON.stringify(esperado)}`);
+  } else if (r.texto !== null && r.texto !== antes) {
+    falhas.push(`sem marca, mas a mensagem é ${JSON.stringify(r.texto)}`);
+  }
   if (r.chamadas.length !== chamadasEsperadas) falhas.push(`${r.chamadas.length} chamada(s) à edge, esperado ${chamadasEsperadas}`);
   if (r.url.includes(CLIQUE) || r.url.includes(CLIQUE2) || /ref(%3A|:)(%20| )?(gclid|TESTE)/i.test(r.url)) falhas.push('clique longo na mensagem');
   if (ref && r.chamadas[0] && (r.chamadas[0].client !== '43020a1d-614a-4293-ae5a-de9ae06efe55' || r.chamadas[0].gclid !== ref)) falhas.push('corpo da edge errado');
+  // o href FINAL de TODO link wa.me da página
+  if (r.links && r.links.length) {
+    for (const h of r.links) {
+      const t = new URL(h).searchParams.get('text') || '';
+      if (marca && !t.endsWith(`\n\n${marca}`)) falhas.push(`link sem a marca: ${h.slice(0, 90)}`);
+      if (!marca && /\((ref:|via )/.test(t)) falhas.push(`link com marca indevida: ${h.slice(0, 90)}`);
+      if (h.includes(CLIQUE) || h.includes(CLIQUE2)) falhas.push('clique longo em link');
+    }
+  } else if (!r.links || !r.links.length) falhas.push('nenhum link wa.me lido na página');
   return falhas;
 }
 
@@ -145,22 +170,24 @@ async function main() {
   await rodar('9. utm_source=gmb → (via Google Maps), 0 chamada', {passos: chegar('/?utm_source=gmb')}, {marca: '(via Google Maps)', chamadasEsperadas: 0});
   await rodar('10. direta → (via site), 0 chamada', {passos: chegar('/')}, {marca: '(via site)', chamadasEsperadas: 0});
   await rodar('11a. Recusar já escolhido + gclid → (via site), 0 chamada', {preConsentimento: 'recusado', passos: chegar(G)}, {marca: '(via site)', chamadasEsperadas: 0}, undefined);
-  await rodar('11b. gclid e Recusar no aviso, na mesma visita → (via site), 0 chamada, nada guardado', {
+  await rodar('11b. gclid e Recusar no aviso, na mesma visita → links viram (via site), nada guardado (a chamada da chegada já tinha saído)', {
     passos: async ({ctx, page, base: b}) => {
       await page.goto(b + G, {waitUntil: 'domcontentloaded'});
+      await aguardarMarca(page);
       await page.locator('#uro-cookies .uc-recusar').click({timeout: 8000});
       const guardado = await page.evaluate(() => localStorage.getItem('uro:origem:v1'));
       if (guardado) throw new Error('ficou atribuição guardada depois do Recusar');
+      await page.waitForTimeout(150);
       await clicarWhats(page, ctx);
     },
-  }, {marca: '(via site)', chamadasEsperadas: 0});
-  await rodar('12. gclid depois bio → (via Instagram), 0 chamada', {
+  }, {marca: '(via site)', chamadasEsperadas: 1});
+  await rodar('12. gclid depois bio → (via Instagram) (1 chamada, a da 1ª chegada; a 2ª página não chama)', {
     passos: async ({ctx, page, base: b}) => {
       await page.goto(b + G, {waitUntil: 'domcontentloaded'});
       await page.goto(b + '/?utm_source=instagram&utm_medium=bio', {waitUntil: 'domcontentloaded'});
       await clicarWhats(page, ctx);
     },
-  }, {marca: '(via Instagram)', chamadasEsperadas: 0});
+  }, {marca: '(via Instagram)', chamadasEsperadas: 1});
   await rodar('13. gclid depois direta → segue (ref), 1 chamada', {
     passos: async ({ctx, page, base: b}) => {
       await page.goto(b + G, {waitUntil: 'domcontentloaded'});
@@ -168,14 +195,15 @@ async function main() {
       await clicarWhats(page, ctx);
     },
   }, {marca: '(ref: K7M4)', ref: CLIQUE, chamadasEsperadas: 1});
-  await rodar('14. página interna (andrologia): o texto de antes não muda', {passos: chegar('/andrologia?utm_source=gmb', 'a[href*="/whatsapp?m="][href*="de%20andrologia%20na"]:visible')}, {marca: '(via Google Maps)', chamadasEsperadas: 0, antes: 'Olá, gostaria de agendar uma consulta de andrologia na UroClínica Rio.'});
-  await rodar('15. página do blog (base href): botão pelo degrau', {passos: chegar('/blog/vasectomia-como-e-o-procedimento')}, {marca: '(via site)', chamadasEsperadas: 0, antes: PADRAO});
+  await rodar('14. página interna (andrologia): o texto de antes não muda', {passos: chegar('/andrologia?utm_source=gmb', 'a[href*="wa.me"][href*="de%20andrologia%20na"]:visible')}, {marca: '(via Google Maps)', chamadasEsperadas: 0, antes: 'Olá, gostaria de agendar uma consulta de andrologia na UroClínica Rio.'});
+  await rodar('15. página do blog (base href): links reescritos', {passos: chegar('/blog/vasectomia-como-e-o-procedimento')}, {marca: '(via site)', chamadasEsperadas: 0, antes: PADRAO});
 
   // 16. formulário de contato: o texto do paciente vai inteiro e a marca fecha a mensagem
-  await rodar('16. formulário de contato → texto do paciente + marca', {
+  await rodar('16. formulário de contato → direto ao wa.me, texto do paciente + marca, nada pessoal em URL do site', {
     edge: EDGE.ok,
     passos: async ({ctx, page, base: b}) => {
       await page.goto(b + `/entre-em-contato?gclid=${CLIQUE2}`, {waitUntil: 'domcontentloaded'});
+      await aguardarMarca(page);
       await page.fill('form [name=nome]', 'Maria Teste');
       await page.fill('form [name=tel]', '(21) 99999-0000');
       await page.fill('form [name=msg]', 'Quero marcar uma consulta.');
@@ -183,32 +211,47 @@ async function main() {
       await page.locator('form button[type=submit]').click();
       await aberta;
     },
-  }, {marca: '(ref: K7M4)', ref: CLIQUE2, chamadasEsperadas: 1, antes: 'Olá! Meu nome é Maria Teste. Quero marcar uma consulta. (Telefone: (21) 99999-0000)'});
+  }, {marca: '(ref: K7M4)', ref: CLIQUE2, chamadasEsperadas: 1, antes: 'Olá! Meu nome é Maria Teste. Quero marcar uma consulta. (Telefone: (21) 99999-0000)'},
+  (r) => (r.pedidosDoSite.some((u) => /Maria|99999/.test(decodeURIComponent(u))) ? ['dado pessoal em URL do site'] : []));
 
-  // 17. o degrau sem mensagem (link colado, recarga) não manda ninguém ao WhatsApp sozinho
+  // 17. o ouvinte do gtag.js (conversão do Ads/GA4) continua recebendo o clique no link wa.me: o origem.js não o impede
   {
-    const nome = '17. /whatsapp sem ?m= (link colado, recarga): mostra o botão, não sai sozinho';
-    const r = await caso(browser, base, {passos: async ({page, base: b}) => { await page.goto(b + '/whatsapp', {waitUntil: 'domcontentloaded'}); await page.waitForTimeout(1500); }});
-    resultados.push({nome, ok: r.saidas.length === 0, falhas: r.saidas.length ? ['saiu sozinho'] : [], texto: null});
-  }
-  // 18. o degrau não vaza a mensagem na URL depois de abrir (replaceState) nem expõe o número no HTML servido
-  {
-    const nome = '18. /whatsapp: URL limpa depois de ler ?m=, HTML servido sem o número nem link montado';
-    const ctx = await browser.newContext();
+    const nome = '17. clique no link wa.me ainda dispara o gtag.js (agendamento_whatsapp + conversão do Ads)';
+    const ctx = await browser.newContext({viewport: {width: 1280, height: 900}});
+    await ctx.route(/googletagmanager\.com|google-analytics\.com|doubleclick\.net|fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.route(/^https:\/\/wa\.me\//, (r) => r.fulfill({status: 200, contentType: 'text/html', body: 'x'}));
+    await ctx.route('**/functions/v1/crm-click-ref', (r) => r.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify({code: 'K7M4'})}));
     const page = await ctx.newPage();
-    await ctx.route(/^https:\/\/wa\.me\//, (r) => r.fulfill({status: 200, body: 'x'}));
-    await page.goto(base + '/whatsapp?m=Ol%C3%A1%20Maria', {waitUntil: 'domcontentloaded'});
-    const url = page.url();
-    const html = await (await ctx.request.get(base + '/whatsapp')).text();
     const falhas = [];
-    if (/[?&]m=/.test(url)) falhas.push(`URL ainda tem m: ${url}`);
-    if (/5521976219403|976219403|wa\.me\/\+?\d/.test(html)) falhas.push('número ou link do WhatsApp já montado no HTML do degrau');
-    const robots = await (await ctx.request.get(base + '/robots.txt')).text();
-    if (!/Disallow: \/whatsapp/.test(robots)) falhas.push('robots.txt sem Disallow: /whatsapp');
-    if (!/noindex/.test(html)) falhas.push('degrau sem noindex');
-    const sitemap = await (await ctx.request.get(base + '/sitemap.xml')).text();
-    if (/whatsapp/.test(sitemap)) falhas.push('degrau no sitemap');
+    await page.goto(base + '/?utm_source=gmb', {waitUntil: 'domcontentloaded'});
+    await aguardarMarca(page);
+    await page.evaluate(() => { window.__antes = (window.dataLayer || []).length; window.__defaultPrevented = null; document.addEventListener('click', (e) => { setTimeout(() => { window.__defaultPrevented = e.defaultPrevented; }, 0); }); });
+    const aberta = ctx.waitForEvent('page', {timeout: 8000});
+    await page.locator('a[href*="wa.me"]:visible').first().click();
+    await aberta;
+    await page.waitForTimeout(500);
+    const dl = await page.evaluate(() => Array.from(window.dataLayer || []).slice(window.__antes).map((a) => Array.from(a)));
+    const eventos = dl.filter((a) => a[0] === 'event');
+    if (!eventos.some((a) => a[1] === 'agendamento_whatsapp')) falhas.push('GA4: sem agendamento_whatsapp no dataLayer');
+    if (!eventos.some((a) => a[1] === 'conversion' && /^AW-620455971\//.test((a[2] || {}).send_to || ''))) falhas.push('Ads: sem a conversão AW-620455971/...');
     await ctx.close();
+    resultados.push({nome, ok: !falhas.length, falhas, texto: null});
+  }
+  // 18. todas as páginas carregam o origem.js; o degrau sumiu (rota, rewrite, Disallow)
+  {
+    const nome = '18. as 22 páginas carregam assets/origem.js depois do gtag.js; sem degrau /whatsapp (arquivo, rewrite, Disallow)';
+    const falhas = [];
+    const paginas = [...fs.readdirSync(RAIZ).filter((f) => f.endsWith('.html')), ...fs.readdirSync(path.join(RAIZ, 'blog')).map((f) => 'blog/' + f)];
+    for (const f of paginas) {
+      const h = fs.readFileSync(path.join(RAIZ, f), 'utf8');
+      const a = h.indexOf('assets/gtag.js');
+      const b = h.indexOf('assets/origem.js');
+      if (b < 0 || a < 0 || b < a) falhas.push(`${f}: origem.js ausente ou antes do gtag.js`);
+    }
+    if (paginas.length !== 22) falhas.push(`${paginas.length} páginas, esperado 22`);
+    if (fs.existsSync(path.join(RAIZ, 'whatsapp.html'))) falhas.push('whatsapp.html existe');
+    if (/whatsapp/.test(fs.readFileSync(path.join(RAIZ, 'vercel.json'), 'utf8'))) falhas.push('vercel.json cita whatsapp');
+    if (/whatsapp/i.test(fs.readFileSync(path.join(RAIZ, 'robots.txt'), 'utf8'))) falhas.push('robots.txt cita whatsapp');
     resultados.push({nome, ok: !falhas.length, falhas, texto: null});
   }
 
