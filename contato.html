@@ -22,6 +22,7 @@
 <meta name="twitter:image" content="https://uroclinicario.com.br/assets/og-uroclinica.jpg">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <script src="assets/gtag.js"></script>
+<script src="assets/origem.js"></script>
 <link rel="stylesheet" href="assets/styles.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ContactPage","name":"Contato — UroClínica Rio","url":"https://uroclinicario.com.br/entre-em-contato","inLanguage":"pt-BR","about":{"@type":"MedicalClinic","name":"UroClínica Rio","telephone":"+552197621-9403","areaServed":{"@type":"City","name":"Rio de Janeiro"}}}
@@ -210,10 +211,20 @@ textarea.field{min-height:120px;resize:vertical}
     var text='Olá! Meu nome é '+nome.value.trim()+'.';
     if(uni.value) text+=' Tenho preferência pela unidade '+uni.value+'.';
     text+=' '+msg.value.trim()+' (Telefone: '+tel.value.trim()+')';
-    var url='https://wa.me/5521976219403?text='+encodeURIComponent(text);
-    document.getElementById('waFallback').href=url;
+    var base='https://wa.me/5521976219403?text=';
+    var fb=document.getElementById('waFallback');
+    fb.href=base+encodeURIComponent(text);
+    fb.setAttribute('data-uro-wa-manual','1');
     if(typeof window.uroConversion==='function') window.uroConversion();
-    window.open(url,'_blank');
+    /* A aba abre já, no clique (sem bloqueio de pop-up); a marca de origem (assets/origem.js) fecha a mensagem e a aba segue
+       direto ao wa.me. Nenhum dado do formulário passa por URL de página do site. */
+    var aba=window.open('about:blank','_blank');
+    var ir=function(t){
+      var u=base+encodeURIComponent(t);
+      fb.href=u;
+      if(aba&&!aba.closed) aba.location.href=u; else window.open(u,'_blank');
+    };
+    (window.uroOrigem?window.uroOrigem.comMarca(text):Promise.resolve(text)).then(ir,function(){ir(text);});
     form.style.display='none';
     success.classList.add('show');
   });
