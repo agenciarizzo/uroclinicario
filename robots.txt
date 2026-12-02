@@ -6,6 +6,7 @@ Allow: /assets/
 
 # Arquivos internos — não indexar
 Disallow: /brand.md
+Disallow: /whatsapp
 Disallow: /screenshots/
 Disallow: /.thumbnail
 

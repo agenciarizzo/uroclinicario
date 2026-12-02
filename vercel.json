@@ -51,6 +51,7 @@
     { "source": "/entre-em-contato", "destination": "/contato.html" },
     { "source": "/privacidade", "destination": "/privacidade.html" },
     { "source": "/cookies", "destination": "/cookies.html" },
-    { "source": "/termos", "destination": "/termos.html" }
+    { "source": "/termos", "destination": "/termos.html" },
+    { "source": "/whatsapp", "destination": "/whatsapp.html" }
   ]
 }
