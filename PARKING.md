@@ -10,12 +10,8 @@
 - **Custo de não decidir:** os sinais de marca seguem divididos entre dois hosts.
 - **Prazo sugerido:** agora.
 
-## [D-01] Currículo Lattes dos 4 médicos no `sameAs` ⏳
-- **Estado:** nenhum dos 4 tem Lattes no site (Dr. Diego Perdigão, Dr. Pedro Boechat, Dr. João Boechat, Dr. Gabriel Crelier). CRM e RQE já estão na tela e, desde esta manutenção, no `identifier` do JSON-LD.
-- **Por que não decidi:** quem busca o Lattes é o Raphael (pedido enviado à condutora em 08/12).
-- **Minha recomendação:** com o ID de 16 dígitos, `sameAs: ["http://lattes.cnpq.br/<id>"]` no `phys()` do `assets/chrome.js` + link "Currículo Lattes ↗" no rodapé e no card da `/sobre-nos`. Sem Lattes ou com homônimo: fica fora.
-- **Custo de não decidir:** a entidade de cada médico segue sem o sinal acadêmico que desfaz homônimo.
-- **Prazo sugerido:** quando o Raphael devolver.
+## [D-01] Currículo Lattes dos 4 médicos no `sameAs` ✅ fechado em 08/12
+- **Decisão do Raphael (08/12, pela condutora):** Dr. Diego Perdigão, Dr. Pedro Boechat e Dr. João Boechat não têm Lattes; para o Dr. Gabriel Crelier, "não usar Lattes". Nenhum `sameAs` de Lattes nem link de Lattes no site. CRM e RQE seguem na tela e no `identifier` do JSON-LD.
 
 ## [H-01] WhatsApp direto em `wa.me`, com o número inteiro, em todo o site
 - **Estado:** todo CTA (`index.html`, `chrome.js`, `origem.js`, `gtag.js` e as páginas internas) aponta para `https://wa.me/5521976219403`. Não existe a rota `/whatsapp/` (§H); o lead conta no evento `agendamento_whatsapp`, que é a conversão importada do Ads.
