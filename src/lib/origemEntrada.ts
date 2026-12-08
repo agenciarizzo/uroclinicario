@@ -163,24 +163,9 @@ const linkWa = (e: any): any => {
   return a && !a.hasAttribute('data-uro-wa-manual') ? a : null;
 };
 
-// Intenção: a pessoa chegou ao botão (mouse em cima, toque, foco). Pede o código já, pra ele estar pronto no clique.
-try {
-  for (const tipo of ['pointerdown', 'touchstart', 'mouseover', 'focusin']) {
-    document.addEventListener(
-      tipo,
-      (e: any) => {
-        try {
-          if (linkWa(e) && faltaCodigo()) void marcaCompleta();
-        } catch {
-          /* intenção é adiantamento: nunca derruba nada */
-        }
-      },
-      {capture: true, passive: true},
-    );
-  }
-} catch {
-  /* sem DOM */
-}
+// Sem pedido antecipado por mouse em cima, foco ou toque: isso criava código pra quem só passou pelo botão (ou
+// rolou a página com o dedo em cima dele), e cada um vira linha fantasma na lista da semana da clínica. O código das
+// outras origens nasce no CLIQUE (abaixo, segurado até 1,5 s); todo link wa.me do site abre em aba nova.
 
 // O clique que sai antes do código: segura até 1,5 s (o teto da chamada), com a aba aberta no próprio clique (sem bloqueio
 // de pop-up), e a mensagem vai com o código. Só o link que abre aba nova; clique com tecla/botão do meio segue como está

@@ -205,7 +205,10 @@ async function main() {
       await clicarWhats(page, ctx);
     },
   }, {marca: '(ref: K7M4)', ref: CLIQUE, chamadasEsperadas: 1});
-  await rodar('13b. fbclid, 2ª página interna → o código pedido na 1ª saída vale: 1 chamada só no total', {
+  // ⚖️ Era "o código pedido no mouse em cima vale na 2ª página": passar o mouse não pede mais código (código sem clique
+  // vira linha fantasma na lista da semana, CODIGOS_SEMANA_CLIENTE_MAPA §7.7). Agora: o mouse em cima não chama a edge,
+  // a 2ª página carrega com a marca do anúncio e o código nasce no clique, 1 chamada só no total.
+  await rodar('13b. fbclid, mouse em cima na 1ª página e clique na 2ª → o código nasce no clique: 1 chamada só no total', {
     passos: async ({ctx, page, base: b}) => {
       await page.goto(b + '/?fbclid=IwAR0teste', {waitUntil: 'domcontentloaded'});
       await page.locator('a[href*="wa.me"]:visible').first().hover();
@@ -213,7 +216,7 @@ async function main() {
       await page.goto(b + '/sobre-nos', {waitUntil: 'domcontentloaded'});
       await clicarWhats(page, ctx);
     },
-  }, {marca: '(ref: K7M4)', origem: 'meta_ads', chamadasEsperadas: 1});
+  }, {marca: '(ref: K7M4)', marcaCarga: ANUNCIO, origem: 'meta_ads', chamadasEsperadas: 1});
   await rodar('14. página interna (andrologia): o texto de antes não muda', {passos: chegar('/andrologia?utm_source=gmb', 'a[href*="wa.me"][href*="de%20andrologia%20na"]:visible')}, {marca: '(ref: K7M4)', marcaCarga: '(via Google Maps)', origem: 'google_maps', chamadasEsperadas: 1, antes: 'Olá, gostaria de agendar uma consulta de andrologia na UroClínica Rio.'});
   await rodar('15. página do blog (base href): links reescritos', {passos: chegar('/blog/vasectomia-como-e-o-procedimento')}, {marca: '(ref: K7M4)', marcaCarga: '(via site)', origem: 'site', chamadasEsperadas: 1, antes: PADRAO});
 

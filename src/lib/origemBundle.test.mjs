@@ -125,15 +125,19 @@ test('clique no link antes do código: segura o clique, abre a aba no próprio c
   assert.equal(r.chamadas.length, 1);
 });
 
-test('intenção (mouse/toque/foco no link) adianta o código; o clique seguinte já sai sem segurar', async () => {
+// ⚖️ Era "intenção (mouse/toque/foco) adianta o código": código sem clique vira linha fantasma na lista da semana
+// (CODIGOS_SEMANA_CLIENTE_MAPA §7.7). Agora só o clique pede.
+test('passar o mouse, focar ou tocar no link NÃO pede código: só o clique pede', async () => {
   const r = carregar({busca: '?fbclid=abc', hrefs: [WA]});
   comAlvoBlank(r);
   await pronto(r);
-  for (const fn of ouvinte(r, 'touchstart')) fn(EVENTO(r.links[0]));
+  for (const tipo of ['touchstart', 'pointerdown', 'mouseover', 'focusin'])
+    for (const fn of ouvinte(r, tipo)) fn(EVENTO(r.links[0]));
+  await espera();
+  assert.equal(r.chamadas.length, 0);
+  assert.equal(clicar(r, r.links[0]).defaultPrevented, true);
   await espera();
   assert.equal(r.chamadas.length, 1);
-  assert.equal(clicar(r, r.links[0]).defaultPrevented, false);
-  assert.equal(texto(r.links[0]), `${PADRAO}\n\n(ref: K7M4)`);
 });
 
 test('edge fora no clique: a aba abre com a marca antiga (nunca sem origem); o Google sem código sai sem marca', async () => {
