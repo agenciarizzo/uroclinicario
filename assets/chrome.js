@@ -158,7 +158,7 @@
   /* ---------- site-wide structured data (SEO) ---------- */
   var BASE='https://uroclinicario.com.br';
   function loc(name,street,cep,lat,lng){
-    return {"@type":"MedicalClinic","name":"UroClínica Rio — "+name,"parentOrganization":{"@id":BASE+"/#clinic"},
+    return {"@type":"MedicalClinic","name":"UroClínica Rio, "+name,"parentOrganization":{"@id":BASE+"/#clinic"},
       "image":BASE+"/assets/og-uroclinica.jpg","telephone":"+552197621-9403","url":BASE+"/unidades",
       "address":{"@type":"PostalAddress","streetAddress":street,"addressLocality":"Rio de Janeiro","addressRegion":"RJ","postalCode":cep,"addressCountry":"BR"},
       "geo":{"@type":"GeoCoordinates","latitude":lat,"longitude":lng},
@@ -188,24 +188,24 @@
           {"@type":"MedicalProcedure","name":"Tratamento de Câncer de Rim"},
           {"@type":"MedicalProcedure","name":"Tratamento de Câncer de Bexiga"},
           {"@type":"MedicalProcedure","name":"Uro-Oncologia"},
-          {"@type":"MedicalProcedure","name":"Andrologia e Estética Peniana — Disfunção Erétil"},
+          {"@type":"MedicalProcedure","name":"Andrologia e Estética Peniana: Disfunção Erétil"},
           {"@type":"MedicalProcedure","name":"Estética Peniana"},
           {"@type":"MedicalProcedure","name":"Ultrassom Peniano com Doppler"},
           {"@type":"MedicalProcedure","name":"Videolaparoscopia Urológica"},
           {"@type":"MedicalProcedure","name":"Urologia Reconstrutora"},
           {"@type":"MedicalProcedure","name":"Vasectomia e Reversão de Vasectomia"},
           {"@type":"MedicalProcedure","name":"Tratamento de Cálculo Renal"},
-          {"@type":"MedicalProcedure","name":"HoLEP e Rezum — Tratamento da Próstata"},
+          {"@type":"MedicalProcedure","name":"HoLEP e Rezum: Tratamento da Próstata"},
           {"@type":"MedicalProcedure","name":"Transplante Renal"}
         ],
         "location":[
-          loc("Barra da Tijuca","Av. Ayrton Senna, 2600, Bloco 3, sala 213 — Barra da Tijuca","22775-003",-22.9905,-43.3657),
-          loc("Bonsucesso","Rua Cardoso de Morais, 201, sala 503 — Bonsucesso","21032-900",-22.8622,-43.2573)
+          loc("Barra da Tijuca","Av. Ayrton Senna, 2600, Bloco 3, sala 213, Barra da Tijuca","22775-003",-22.9905,-43.3657),
+          loc("Bonsucesso","Rua Cardoso de Morais, 201, sala 503, Bonsucesso","21032-900",-22.8622,-43.2573)
         ],
         "employee":[
-          phys("Dr. Diego Coutinho Perdigão","CRM-RJ 52 934895 · RQE 32110","Urologista no Rio de Janeiro — uro-oncologia e cirurgia robótica."),
-          phys("Dr. Pedro Boechat","CRM-RJ 52 906174","Urologista no Rio de Janeiro — uro-oncologia e cirurgia robótica."),
-          phys("Dr. João Boechat","CRM-RJ 52 1050079","Urologista no Rio de Janeiro — urologia reconstrutora e cirurgia genital."),
+          phys("Dr. Diego Coutinho Perdigão","CRM-RJ 52 934895 · RQE 32110","Urologista no Rio de Janeiro, uro-oncologia e cirurgia robótica."),
+          phys("Dr. Pedro Boechat","CRM-RJ 52 906174 · RQE 21567","Urologista no Rio de Janeiro, uro-oncologia e cirurgia robótica."),
+          phys("Dr. João Boechat","CRM-RJ 52 1050079 · RQE 47559","Urologista no Rio de Janeiro, urologia reconstrutora e cirurgia genital."),
           phys("Dr. Gabriel Crelier","CRM-RJ 52 110054-8 · RQE 51033","Urologista com atuação em andrologia no Rio de Janeiro. Saúde sexual masculina, estética peniana, prótese peniana, Doppler peniano e infertilidade masculina.")
         ]
       }
