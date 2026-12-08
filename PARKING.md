@@ -43,3 +43,5 @@
 - **Estado:** já parqueado no doc-mapa (§🅿️). Arquivos fora do site, servidos publicamente.
 - **Minha recomendação:** `git rm` numa limpeza com prova de que nada referencia os arquivos.
 - **Prazo sugerido:** próxima manutenção.
+
+- **Códigos da semana v2 (08/12/2026):** o `assets/origem.js` pede código à edge em toda origem (Google ao carregar; as outras no clique, com a aba aberta no próprio clique). Contrato e molde em rizzo-os `docs/CODIGOS_SEMANA_CLIENTE_MAPA.md` §5.b e §7.5. O `scripts/prova-origem.cjs` e o `prova-opt-out.cjs` simulam ou abortam a edge: nenhum teste chama a de produção.

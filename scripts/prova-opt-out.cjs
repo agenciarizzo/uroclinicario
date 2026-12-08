@@ -65,6 +65,8 @@ async function contexto(b, escolha) {
     }
     route.fulfill({status: 204, body: ''});
   });
+  // 🔒 O código curto (contrato v2: toda origem pede código no clique) nunca chega à edge de produção: a rota aborta.
+  await ctx.route(/\/functions\/v1\/crm-click-ref/, (route) => route.abort());
   await ctx.route(SAIDAS, (route) => {
     linha.push(`saida ${new URL(route.request().url()).hostname}`);
     route.fulfill({status: 204, body: ''});

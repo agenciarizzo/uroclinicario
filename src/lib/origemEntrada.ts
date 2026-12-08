@@ -1,11 +1,24 @@
 /**
  * Entrada do navegador: vira `assets/origem.js` (IIFE) por `node scripts/gerar-origem.mjs`. NÃO editar o gerado.
- * Carrega em toda página: captura a chegada, calcula a marca (no caso 1 pede o código à edge, teto 1,5 s) e REESCREVE o
- * `text` de todo `<a href*="wa.me">` com a marca na última linha. Não intercepta clique: o ouvinte do `assets/gtag.js`
- * (que reconhece o botão por `wa.me`) segue recebendo o clique. Antes da marca ficar pronta o link segue como no HTML.
+ * Carrega em toda página: captura a chegada (toque + página) e REESCREVE o `text` de todo `<a href*="wa.me">` com a marca
+ * na última linha. Contrato v2 (rizzo-os `docs/CODIGOS_SEMANA_CLIENTE_MAPA.md` §5.b): o clique do Google adianta o código
+ * ao carregar; as outras origens pedem o código no ponto de saída (quando a pessoa chega ao botão: passa o mouse, toca ou
+ * clica no link wa.me, ou envia o formulário), e até lá o link leva a marca antiga `(via …)`. Se o clique sai antes do
+ * código, o clique é segurado até 1,5 s (a aba abre já, no clique, sem bloqueio de pop-up) e a mensagem sai com o código.
+ * O ouvinte do `assets/gtag.js` (que reconhece o botão por `wa.me`) segue recebendo o clique.
  */
-import {comMarca, marcaDeOrigem} from './origemWhatsapp.ts';
-import {CHAVE_ATRIBUICAO, type Armazem, type Contexto, capturar, marca, reescreverLink} from './origemBrowser.ts';
+import {marcaFinal, comMarca, corpoDoPedido, origemDoToque} from './origemWhatsapp.ts';
+import {
+  CHAVE_ATRIBUICAO,
+  CLIENTE_RIZZOOS,
+  type Armazem,
+  type Contexto,
+  capturar,
+  consentimentoNegado,
+  lerAtribuicao,
+  marca,
+  reescreverLink,
+} from './origemBrowser.ts';
 
 declare const window: any;
 declare const document: any;
@@ -21,19 +34,43 @@ function armazemLocal(): Armazem | null {
 }
 
 function contexto(): Contexto {
-  return {armazem: armazemLocal(), busca: String(window.location.search || ''), agora: Date.now()};
+  return {
+    armazem: armazemLocal(),
+    busca: String(window.location.search || ''),
+    agora: Date.now(),
+    pagina: String(window.location.pathname || ''),
+  };
 }
 
 let recusouAgora = false;
+/** A marca com a chamada à edge, feita uma vez (a edge não é chamada duas vezes); quem recusou na hora fica `(via site)`. */
 let emVoo: Promise<string> | null = null;
+let completaPronta = false;
 let marcaAtual = '';
 let pronta = false;
 
-/** A marca desta página: calculada uma vez (a edge não é chamada duas vezes); quem recusou na hora fica `(via site)`. */
-function marcaUnica(): Promise<string> {
-  if (recusouAgora) return Promise.resolve(marcaDeOrigem(null, null));
-  if (!emVoo) emVoo = marca(contexto()).catch(() => '');
-  return emVoo.then((m) => (recusouAgora ? marcaDeOrigem(null, null) : m));
+function marcaCompleta(): Promise<string> {
+  if (recusouAgora) return Promise.resolve(marcaFinal('site', null));
+  if (!emVoo) {
+    emVoo = marca(contexto()).catch(() => '');
+    emVoo.then(() => {
+      completaPronta = true;
+    });
+  }
+  return emVoo.then((m) => {
+    if (recusouAgora) return marcaFinal('site', null);
+    marcaAtual = m;
+    if (pronta) aplicar();
+    return m;
+  });
+}
+
+/** Falta pedir o código à edge pra esta pessoa? (há o que pedir, ainda não pediu, não recusou e não há código guardado) */
+function faltaCodigo(): boolean {
+  if (recusouAgora || completaPronta) return false;
+  const a = lerAtribuicao(armazemLocal(), Date.now());
+  if (!a || a.codigo || consentimentoNegado(armazemLocal())) return false;
+  return corpoDoPedido(CLIENTE_RIZZOOS, a) !== null;
 }
 
 function aplicar(): void {
@@ -59,9 +96,9 @@ function concluir(): void {
 
 const uroOrigem = {
   /** A marca da última linha da mensagem (`(ref: K7M4)`, `(via …)` ou `''`). Nunca lança. */
-  marca: (): Promise<string> => marcaUnica(),
+  marca: (): Promise<string> => marcaCompleta(),
   /** O texto com a marca na última linha, depois de uma linha em branco. */
-  comMarca: (texto: string): Promise<string> => marcaUnica().then((m) => comMarca(texto, m)),
+  comMarca: (texto: string): Promise<string> => marcaCompleta().then((m) => comMarca(texto, m)),
 };
 window.uroOrigem = uroOrigem;
 
@@ -72,8 +109,15 @@ try {
 }
 
 try {
-  marcaUnica().then((m) => {
-    marcaAtual = m;
+  // Ao carregar: o Google já pede o código (a chamada é a mesma que o ponto de saída reaproveita); as outras origens
+  // ficam com a marca antiga, sem chamada.
+  const guardada = lerAtribuicao(armazemLocal(), Date.now());
+  const inicial =
+    !recusouAgora && !consentimentoNegado(armazemLocal()) && guardada && origemDoToque(guardada).origem === 'google_ads'
+      ? marcaCompleta()
+      : marca(contexto(), {soGoogle: true}).catch(() => '');
+  inicial.then((m) => {
+    if (!marcaAtual || recusouAgora) marcaAtual = recusouAgora ? marcaFinal('site', null) : m;
     pronta = true;
     concluir();
   });
@@ -104,10 +148,61 @@ try {
       } catch {
         /* sem storage */
       }
-      marcaAtual = marcaDeOrigem(null, null);
+      marcaAtual = marcaFinal('site', null);
       if (pronta) aplicar();
     },
     true,
+  );
+} catch {
+  /* sem DOM */
+}
+
+const LINK_WA = 'a[href*="wa.me"]';
+const linkWa = (e: any): any => {
+  const a = e && e.target && e.target.closest ? e.target.closest(LINK_WA) : null;
+  return a && !a.hasAttribute('data-uro-wa-manual') ? a : null;
+};
+
+// Sem pedido antecipado por mouse em cima, foco ou toque: isso criava código pra quem só passou pelo botão (ou
+// rolou a página com o dedo em cima dele), e cada um vira linha fantasma na lista da semana da clínica. O código das
+// outras origens nasce no CLIQUE (abaixo, segurado até 1,5 s); todo link wa.me do site abre em aba nova.
+
+// O clique que sai antes do código: segura até 1,5 s (o teto da chamada), com a aba aberta no próprio clique (sem bloqueio
+// de pop-up), e a mensagem vai com o código. Só o link que abre aba nova; clique com tecla/botão do meio segue como está
+// (leva a marca antiga). Ouve em `window`, na subida: o ouvinte do `assets/gtag.js` e a medição automática do GA4 (clique
+// de saída) rodam antes, no `document`, e veem o clique intacto; só depois o clique é segurado.
+try {
+  window.addEventListener(
+    'click',
+    (e: any) => {
+      try {
+        const a = linkWa(e);
+        if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (a.getAttribute('target') !== '_blank' || !faltaCodigo()) return;
+        e.preventDefault();
+        const aba = window.open('about:blank', '_blank');
+        let original = a.getAttribute(ORIG);
+        if (original === null) {
+          original = a.getAttribute('href') || '';
+          a.setAttribute(ORIG, original);
+        }
+        const ir = (m: string): void => {
+          const url = reescreverLink(original as string, m);
+          try {
+            if (aba && !aba.closed) {
+              aba.opener = null;
+              aba.location.href = url;
+            } else window.open(url, '_blank');
+          } catch {
+            /* aba fechada no meio */
+          }
+        };
+        marcaCompleta().then(ir, () => ir(''));
+      } catch {
+        /* nunca derruba o clique */
+      }
+    },
+    false,
   );
 } catch {
   /* sem DOM */

@@ -3,19 +3,29 @@
  * O contrato (a marca, a regra de guarda) mora em `origemWhatsapp.ts`, cópia exata do kit: aqui ficam só o que o
  * navegador faz (ler a URL, guardar 90 dias, chamar a edge). Vira `assets/origem.js` por `scripts/gerar-origem.mjs`.
  *
- * - Captura em TODA página (`origemEntrada.ts` chama `capturar` ao carregar): último toque com sinal; sem sinal não apaga.
+ * v2 (rizzo-os → `docs/CODIGOS_SEMANA_CLIENTE_MAPA.md` §5.b): TODA origem pede código à edge, não só o Google.
+ * - Captura em TODA página (`origemEntrada.ts` chama `capturar` ao carregar): último toque com sinal; sem sinal não apaga;
+ *   a chegada guarda o `toque` (id aleatório) e a `pagina`, e a visita direta nasce como registro `site`.
  * - Quem clicou em Recusar (`site:consentimento` = `recusado`, o aviso do `assets/gtag.js`) não tem captura, leitura
  *   nem chamada à edge, e o que estava guardado sai: a mensagem vai `(via site)`. Sem escolha = opt-out da casa.
- * - A edge só é chamada no caso 1 (gclid/gbraid/wbraid). Teto de 1,5 s; qualquer falha = sem marca, nunca o clique longo.
+ * - A edge é chamada no contrato v2 (`corpoDoPedido`/`resolverMarca` do kit): o Google adianta o código ao carregar; as
+ *   outras origens só no ponto de saída (clique no link wa.me ou envio do formulário), que é quando a pessoa chega ao botão
+ *   (I-I do mapa). Teto de 1,5 s; falha = o Google sem marca e as outras com a marca antiga `(via …)`, nunca o clique longo.
  */
 import {
   type Atribuicao,
+  type CorpoPedido,
   CODIGO_RE,
-  cliqueDoGoogle,
+  PAGINA_RE,
+  TOQUE_RE,
   comMarca,
   estaFresca,
   guardarAtribuicao,
-  marcaDeOrigem,
+  marcaFinal,
+  mesmoToque,
+  novoToque,
+  origemDoToque,
+  resolverMarca,
 } from './origemWhatsapp.ts';
 
 /** A UroClínica Rio no RizzoOS. Não é segredo: emitir código não revela nada (§2.3). */
@@ -29,8 +39,6 @@ export const CHAVE_CONSENTIMENTO = 'site:consentimento';
 
 /** Só estes parâmetros da URL interessam à origem. */
 const PARAMETROS = ['gclid', 'gbraid', 'wbraid', 'fbclid', 'utm_source', 'utm_medium', 'utm_campaign'];
-/** O formato que a edge aceita: clique fora disso nem é pedido (ela devolveria 400). */
-const CLIQUE_ACEITO_RE = /^[A-Za-z0-9_-]{20,512}$/;
 
 export interface Armazem {
   getItem(chave: string): string | null;
@@ -43,6 +51,10 @@ export interface Contexto {
   /** `location.search` da página (com o `?`). */
   busca: string;
   agora: number;
+  /** v2: o toque novo desta chegada (só o teste passa; o site sorteia com `novoToque()`). */
+  toque?: string | null;
+  /** v2: o caminho desta página (`location.pathname`), pro registro da chegada. */
+  pagina?: string;
   fetch?: typeof fetch;
   tempoMaximoMs?: number;
 }
@@ -94,6 +106,8 @@ export function lerAtribuicao(armazem: Armazem | null, agora: number): Atribuica
     const a = JSON.parse(bruto) as Atribuicao;
     if (!a || typeof a !== 'object' || typeof a.capturedAt !== 'number' || !a.params || typeof a.params !== 'object') return null;
     if (a.codigo !== undefined && (typeof a.codigo !== 'string' || !CODIGO_RE.test(a.codigo))) delete a.codigo;
+    if (a.toque !== undefined && (typeof a.toque !== 'string' || !TOQUE_RE.test(a.toque))) delete a.toque;
+    if (a.pagina !== undefined && (typeof a.pagina !== 'string' || !PAGINA_RE.test(a.pagina))) delete a.pagina;
     return estaFresca(a, agora) ? a : null;
   } catch {
     return null;
@@ -110,7 +124,8 @@ export function capturar(ctx: Contexto): Atribuicao | null {
     return null;
   }
   const anterior = lerAtribuicao(ctx.armazem, ctx.agora);
-  const atual = guardarAtribuicao(anterior, chegadaDaBusca(ctx.busca), ctx.agora);
+  const toque = ctx.toque !== undefined ? ctx.toque : novoToque();
+  const atual = guardarAtribuicao(anterior, chegadaDaBusca(ctx.busca), ctx.agora, {toque, pagina: ctx.pagina});
   if (!atual) {
     gravar(ctx.armazem, CHAVE_ATRIBUICAO, null);
     return null;
@@ -120,16 +135,14 @@ export function capturar(ctx: Contexto): Atribuicao | null {
 }
 
 /**
- * Pede o código do clique à edge. Devolve o código, ou `null` em qualquer falha
+ * Pede o código à edge com o corpo v2 (`corpoDoPedido`). Devolve o código, ou `null` em qualquer falha
  * (fora do ar, 4xx/5xx, resposta estranha, mais de 1,5 s): nunca lança.
  * `text/plain` de propósito: pedido "simples" pro navegador, sem preflight de CORS.
  */
 export async function pedirCodigo(
-  clique: string,
-  clickedAt: number,
+  corpo: CorpoPedido,
   opcoes: {fetch?: typeof fetch; tempoMaximoMs?: number} = {},
 ): Promise<string | null> {
-  if (!CLIQUE_ACEITO_RE.test(clique)) return null;
   const buscar = opcoes.fetch ?? (typeof fetch === 'function' ? fetch : null);
   if (!buscar) return null;
   const controle = typeof AbortController === 'function' ? new AbortController() : null;
@@ -147,7 +160,7 @@ export async function pedirCodigo(
       const resposta = await buscar(URL_CODIGO_CURTO, {
         method: 'POST',
         headers: {'Content-Type': 'text/plain'},
-        body: JSON.stringify({client: CLIENTE_RIZZOOS, gclid: clique, clicked_at: clickedAt}),
+        body: JSON.stringify(corpo),
         signal: controle ? controle.signal : undefined,
       });
       if (!resposta.ok) return null;
@@ -163,24 +176,28 @@ export async function pedirCodigo(
 }
 
 /**
- * A marca da última linha da mensagem (`(ref: K7M4)`, `(via …)` ou `''`), pelo contrato do §5.8.2.
- * Recusou o aviso: `(via site)` e zero leitura, zero chamada. Clique do Google: reaproveita o código já guardado
- * ou pede à edge e guarda ao lado do clique (mesma entrada, mesma validade). Os outros casos: zero chamada.
+ * A marca da última linha da mensagem (`(ref: K7M4)` ou, com a edge fora, a antiga `(via …)`; o Google sem código
+ * sai `''`), pelo contrato v2. Recusou o aviso: `(via site)` e zero leitura, zero chamada. Código já guardado: zero
+ * chamada. Senão pede à edge e guarda o código ao lado do toque (mesma entrada, mesma validade).
+ * `soGoogle`: só o Google chama a edge (o código adiantado ao carregar a página); as outras origens devolvem a marca
+ * antiga sem chamada, e o código delas nasce no ponto de saída.
  */
-export async function marca(ctx: Contexto): Promise<string> {
-  if (consentimentoNegado(ctx.armazem)) return marcaDeOrigem(null, null);
+export async function marca(ctx: Contexto, opcoes: {soGoogle?: boolean} = {}): Promise<string> {
+  if (consentimentoNegado(ctx.armazem)) return marcaFinal('site', null);
   const guardada = lerAtribuicao(ctx.armazem, ctx.agora);
-  const clique = cliqueDoGoogle(guardada?.params);
-  if (!guardada || !clique) return marcaDeOrigem(guardada, null);
-  if (guardada.codigo) return marcaDeOrigem(guardada, guardada.codigo);
-  const codigo = await pedirCodigo(clique, guardada.capturedAt, {fetch: ctx.fetch, tempoMaximoMs: ctx.tempoMaximoMs});
-  if (!codigo) return marcaDeOrigem(guardada, null);
-  // Só grava se o guardado ainda é o MESMO clique (outra aba pode ter trocado) e a pessoa não recusou nesse meio-tempo.
-  const agora = lerAtribuicao(ctx.armazem, ctx.agora);
-  if (agora && cliqueDoGoogle(agora.params) === clique && !consentimentoNegado(ctx.armazem)) {
-    gravar(ctx.armazem, CHAVE_ATRIBUICAO, JSON.stringify({...agora, codigo}));
+  const {origem} = origemDoToque(guardada);
+  if (opcoes.soGoogle && origem !== 'google_ads') return marcaFinal(origem, guardada?.codigo);
+  const {marca: m, codigo} = await resolverMarca(CLIENTE_RIZZOOS, guardada, (corpo) =>
+    pedirCodigo(corpo, {fetch: ctx.fetch, tempoMaximoMs: ctx.tempoMaximoMs}),
+  );
+  if (codigo && guardada && !guardada.codigo) {
+    // Só grava se o guardado ainda é o MESMO toque (outra aba pode ter trocado) e a pessoa não recusou nesse meio-tempo.
+    const agora = lerAtribuicao(ctx.armazem, ctx.agora);
+    if (agora && mesmoToque(agora, guardada) && !consentimentoNegado(ctx.armazem)) {
+      gravar(ctx.armazem, CHAVE_ATRIBUICAO, JSON.stringify({...agora, codigo}));
+    }
   }
-  return marcaDeOrigem(guardada, codigo);
+  return m;
 }
 
 /** A mensagem padrão do site (a do `assets/chrome.js`): é o texto dos links de WhatsApp que não trazem `?text=`. */
