@@ -19,6 +19,7 @@
 
 ## [H-01] WhatsApp direto em `wa.me`, com o número inteiro, em todo o site
 - **Estado:** todo CTA (`index.html`, `chrome.js`, `origem.js`, `gtag.js` e as páginas internas) aponta para `https://wa.me/5521976219403`. Não existe a rota `/whatsapp/` (§H); o lead conta no evento `agendamento_whatsapp`, que é a conversão importada do Ads.
+- **Lastro:** o #20 (05/12) manteve o `wa.me` de propósito: o `assets/gtag.js` reconhece o botão pelo `href` com `wa.me`, e a conversão "Whatsapp Botão" do Ads não pode cair.
 - **Por que não decidi:** o porte do portão antirrobô muda como a conversão primária do Ads é contada (régua de 07/11, `ADS_CONVERSAO_HONESTA_MAPA.md` §3) e exige prova em produção com o contêiner real. É frente própria, não cabe na manutenção.
 - **Minha recomendação:** conversa própria "UR · Site · WhatsApp antirrobô", porte do molde pré-renderizado (`agenciarizzo/VO`), com `leadNoClique` (1 `generate_lead` por sessão) e a troca da conversão primária só depois da prova.
 - **Custo de não decidir:** robô que varre o número manda spam ao WhatsApp da clínica; o orgânico tem mais de 2 eventos-chave por sessão (nov: 376 sessões, 872 eventos), o que indica clique contado em dobro.
