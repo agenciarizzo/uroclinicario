@@ -178,7 +178,7 @@ function autoteste() {
     ['faixa sazonal vencida', (d) => trocar(d, 'termos.html', /<body[^>]*>/, '$&<!-- Novembro Azul 2026: faixa -->')],
     ['travessão no og:title', (d) => trocar(d, 'termos.html', /(property="og:title" content=")/, '$1a — b ')],
     ['travessão no alt', (d) => trocar(d, 'index.html', /alt="Consulta/, 'alt="a — b Consulta')],
-    ['travessão novo no texto visível', (d) => trocar(d, 'termos.html', /<\/h1>/, ' — x</h1>')],
+    ['travessões acima do teto no texto visível', (d) => trocar(d, 'termos.html', /<\/h1>/, `${' —'.repeat(TRACO_VISIVEL_MAX + 1)}</h1>`)],
     ['travessão no sitemap', (d) => trocar(d, 'sitemap.xml', /<image:title>/, '<image:title>a — ')],
     ['og:image fora de 1200x630', (d) => trocar(d, 'holep.html', /assets\/og\/holep\.jpg/, 'assets/dr-diego-perdigao.jpg')],
     ['og:image sem arquivo', (d) => trocar(d, 'holep.html', /assets\/og\/holep\.jpg/, 'assets/og/nao-existe.jpg')],
