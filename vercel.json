@@ -1,6 +1,9 @@
 {
   "outputDirectory": ".",
   "trailingSlash": false,
+  "headers": [
+    { "source": "/assets/(.*).(jpg|png|webp|mp4)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
+  ],
   "redirects": [
     { "source": "/cirurgia-robotica-urologica", "destination": "/cirurgia-robotica", "permanent": true },
     { "source": "/corpo-clinico", "destination": "/sobre-nos#corpo", "permanent": true },

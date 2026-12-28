@@ -27,8 +27,8 @@
     ['HoLEP · Laser de Próstata','Próstata a laser, sem cortes','holep.html',ico.laser],
     ['Uro-Oncologia','Tratamento de tumores urológicos','uro-oncologia.html',ico.onco],
     ['Andrologia','Saúde sexual e reprodutiva masculina','andrologia.html',ico.andro],
-    ['Estética Peniana','Procedimentos estéticos e funcionais','estetica-peniana.html',ico.estetica],
-    ['Ultrassom Peniano · Doppler','Avaliação vascular da ereção','ultrassom-peniano-doppler.html',ico.doppler],
+    ['Estética Peniana','Procedimentos estéticos e funcionais','/estetica-peniana',ico.estetica],
+    ['Ultrassom Peniano · Doppler','Avaliação vascular da ereção','/ultrassom-peniano-doppler',ico.doppler],
     ['Videolaparoscopia','Cirurgia minimamente invasiva','videolaparoscopia.html',ico.laps],
     ['Urologia Reconstrutora','Restauração funcional e estética','urologia-reconstrutora.html',ico.recon],
     ['Transplante Renal','Doador vivo e falecido','transplante-renal.html',ico.transp]
@@ -63,7 +63,7 @@
     '</div>'+
   '</div></div>'+
   '<header class="site-header"><div class="wrap"><div class="bar">'+
-    '<a class="brand" href="index.html" aria-label="UroClínica Rio — urologista no Rio de Janeiro"><img class="logo-lockup" src="assets/ur_lockup_dark.png" alt="UroClínica Rio — urologista no Rio de Janeiro"></a>'+
+    '<a class="brand" href="index.html" aria-label="UroClínica Rio, urologista no Rio de Janeiro"><img class="logo-lockup" src="assets/ur_lockup_dark.png" alt="UroClínica Rio, urologista no Rio de Janeiro"></a>'+
     '<nav class="nav">'+
       '<div class="nav-item"><a class="nav-link'+active('home')+'" href="index.html">Início</a></div>'+
       '<div class="nav-item"><a class="nav-link'+active('sobre')+'" href="sobre.html">Sobre nós'+ico.chev+'</a>'+

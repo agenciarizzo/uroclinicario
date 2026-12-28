@@ -22,7 +22,7 @@
 - **Prazo sugerido:** próxima frente do site.
 
 ## [K-01] Travessão no texto visível e nas tags `og:`/`twitter:` (Voz V1, §K-9)
-- **Estado:** 170 travessões e meias-riscas fora do JSON-LD (corpo, `og:title`, `twitter:title`, `alt`). O title, a description e o JSON-LD já estão zerados e travados pelo `npm run build`.
+- **Estado (28/12/2026):** a prévia do link (`og:`, `twitter:`), o `alt`, o `title` dos mapas e o sitemap foram zerados e travados pelo `npm run build`. Restam 112 no texto visível das páginas; o teto está congelado em `TRACO_VISIVEL_MAX` e só pode cair.
 - **Por que não decidi:** é texto aprovado pelo cliente; a troca por vírgula é a Voz V1, mas pede o antes → depois página a página e a medição de linha órfã a 360, 390, 1024 e 1440 px.
 - **Minha recomendação:** uma manutenção só de Voz V1, com o `scripts/seo-check.mjs` estendido ao texto servido no mesmo PR.
 - **Custo de não decidir:** baixo para busca; é padrão da casa.
@@ -37,7 +37,19 @@
 
 ## [L-01] `UR - Novo Site.zip`, `.thumbnail`, `img2.jpg`, `img3.jpg` versionados
 - **Estado:** já parqueado no doc-mapa (§🅿️). Arquivos fora do site, servidos publicamente.
+- **Feito em 28/12/2026:** o `.vercelignore` tirou do site publicado o zip, o `.thumbnail`, o `CLAUDE.md`, este arquivo, o `brand.md`, `provas/` e `screenshots/`. Seguem publicados `uploads/`, `img2.jpg` e `img3.jpg`: nada no repo aponta para eles, mas pode haver link de fora.
 - **Minha recomendação:** `git rm` numa limpeza com prova de que nada referencia os arquivos.
 - **Prazo sugerido:** próxima manutenção.
 
 - **Códigos da semana v2 (08/12/2026):** o `assets/origem.js` pede código à edge em toda origem (Google ao carregar; as outras no clique, com a aba aberta no próprio clique). Contrato e molde em rizzo-os `docs/CODIGOS_SEMANA_CLIENTE_MAPA.md` §5.b e §7.5. O `scripts/prova-origem.cjs` e o `prova-opt-out.cjs` simulam ou abortam a edge: nenhum teste chama a de produção.
+
+## [E-01] "Histórias reais de recuperação" na home (3 casos) e a avaliação de paciente
+- **Estado:** a home conta 3 casos com resultado no título ("alta em 24h", "fim das cólicas") e nos campos ("Alívio imediato", "Rim preservado"), e uma avaliação de paciente do Google. O primeiro caso diz que a prostatectomia foi feita "na unidade da Barra da Tijuca", que é consultório.
+- **Por que não decidi:** é bloco aprovado pelo cliente, e reescrever um caso real seria inventar.
+- **Minha recomendação:** tirar os 3 casos e a avaliação da home, ou pedir à clínica os fatos certos (hospital, tempo de internação) e contar sem resultado no título.
+- **Custo de não decidir:** risco de publicidade médica lida como promessa.
+- **Prazo sugerido:** janeiro.
+
+## [C-01] Título da home para "urologista rio de janeiro"
+- **Estado:** o título saiu de 100 para 45 caracteres em 08/12/2026 (#21). O 1,17% de CTR do relatório é do título antigo. De 28/11 a 25/12 a busca teve 917 exibições e 8 cliques, com os dois títulos misturados. Em 28/12 só a descrição mudou.
+- **Minha recomendação:** reler com os dados de 10/01 a 07/02 antes de mexer no título de novo.
