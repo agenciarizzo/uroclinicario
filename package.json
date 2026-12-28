@@ -3,7 +3,7 @@
   "private": true,
   "description": "Site estático da UroClínica Rio. O build só confere o site (o portão de SEO); não gera arquivo.",
   "scripts": {
-    "build": "node scripts/seo-check.mjs && node scripts/seo-check.mjs --autoteste",
+    "build": "node scripts/seo-check.mjs && node scripts/seo-check.mjs --autoteste && node scripts/seguranca-check.mjs && node scripts/seguranca-check.mjs --autoteste",
     "indexnow": "node scripts/indexnow.mjs"
   }
 }
